@@ -14,7 +14,7 @@ use crate::{color_utils, execution_thread};
 use crate::config::{get_current_rewritable_config, ScriptKeybindType};
 use crate::sorted_vec::SortedVec;
 use iced::advanced::image::Handle;
-use iced::widget::{pane_grid, text_input};
+use iced::widget::pane_grid;
 use iced::window::resize;
 use iced::{keyboard, window, Size, Task, Theme};
 use std::path::PathBuf;
@@ -28,6 +28,7 @@ const EMPTY_EXECUTION_LIST_HEIGHT: f32 = 70.0;
 const EXECUTION_EDIT_BUTTONS_HEIGHT: f32 = 50.0;
 const DIRTY_CONFIG_BUTTONS_HEIGHT: f32 = 34.0;
 pub(crate) const PANE_SPACING: f32 = 1.0;
+pub(crate) const PANE_MIN_SIZE: f32 = 50.0;
 pub(crate) const SEPARATOR_HEIGHT: u16 = 8;
 pub(crate) const PANE_HEADER_HEIGHT: f32 = 47.0;
 const SCRIPT_FILTER_HEIGHT: f32 = 30.0;
@@ -99,7 +100,7 @@ pub fn get_theme(config: &config::AppConfig) -> Theme {
     {
         style::get_custom_theme(theme)
     } else {
-        Theme::default()
+        Theme::Light
     }
 }
 
@@ -850,7 +851,10 @@ pub fn maximize_pane(
     app.window_state.has_maximized_pane = true;
     if !get_current_rewritable_config(&app.app_config).keep_window_size {
         app.window_state.full_window_size = window_size.clone();
-        let regions = app.panes.layout().pane_regions(PANE_SPACING, window_size);
+        let regions = app
+            .panes
+            .layout()
+            .pane_regions(PANE_SPACING, PANE_MIN_SIZE, window_size);
         let size = regions.get(&pane);
         let Some(size) = size else {
             return Task::none();
@@ -882,7 +886,7 @@ pub fn maximize_pane(
             ),
         };
         events::on_window_resized(app, new_window_size);
-        return window::get_oldest().and_then(move |window_id| resize(window_id, new_window_size));
+        return window::oldest().and_then(move |window_id| resize(window_id, new_window_size));
     }
 
     Task::none()
@@ -968,7 +972,7 @@ pub fn restore_window(app: &mut MainWindow) -> Task<WindowMessage> {
     if !config::get_main_rewritable_config(&app.app_config).keep_window_size {
         let window_size = app.window_state.full_window_size.clone();
         events::on_window_resized(app, window_size);
-        return window::get_oldest().and_then(move |window_id| resize(window_id, window_size));
+        return window::oldest().and_then(move |window_id| resize(window_id, window_size));
     }
     Task::none()
 }
@@ -1960,8 +1964,8 @@ pub fn focus_filter(app: &mut MainWindow) -> Task<WindowMessage> {
         }
     }
     Task::batch([
-        text_input::focus(FILTER_INPUT_ID.clone()),
-        text_input::select_all(FILTER_INPUT_ID.clone()),
+        iced::widget::operation::focus(FILTER_INPUT_ID.clone()),
+        iced::widget::operation::select_all(FILTER_INPUT_ID.clone()),
     ])
 }
 
@@ -2030,7 +2034,7 @@ pub(crate) fn update_drag_and_drop_area_bounds(app: &mut MainWindow) {
     let regions = app
         .panes
         .layout()
-        .pane_regions(PANE_SPACING, app.window_state.full_window_size);
+        .pane_regions(PANE_SPACING, PANE_MIN_SIZE, app.window_state.full_window_size);
 
     let script_list_pane = app.pane_by_pane_type[&PaneVariant::ScriptList];
 
@@ -2067,7 +2071,7 @@ fn update_execution_list_drag_and_drop_list_bounds(app: &mut MainWindow) {
     let regions = app
         .panes
         .layout()
-        .pane_regions(PANE_SPACING, app.window_state.full_window_size);
+        .pane_regions(PANE_SPACING, PANE_MIN_SIZE, app.window_state.full_window_size);
     let execution_list_pane = app.pane_by_pane_type[&PaneVariant::ExecutionList];
     if let Some(execution_list_pane_region) = regions.get(&execution_list_pane) {
         {
@@ -2106,7 +2110,7 @@ fn update_execution_list_drop_area_bounds(app: &mut MainWindow) {
     let regions = app
         .panes
         .layout()
-        .pane_regions(PANE_SPACING, app.window_state.full_window_size);
+        .pane_regions(PANE_SPACING, PANE_MIN_SIZE, app.window_state.full_window_size);
 
     let execution_list_pane = app.pane_by_pane_type[&PaneVariant::ExecutionList];
     let Some(execution_list_pane_region) = regions.get(&execution_list_pane) else {

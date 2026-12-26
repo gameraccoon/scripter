@@ -27,9 +27,8 @@ use iced::widget::pane_grid::{self, Configuration, PaneGrid};
 use iced::widget::scrollable::{AbsoluteOffset, RelativeOffset, Scrollbar};
 use iced::widget::text::LineHeight;
 use iced::widget::{
-    button, checkbox, column, container, horizontal_rule, horizontal_space, image, image::Handle,
-    opaque, pick_list, responsive, row, scrollable, stack, text, text_input, tooltip,
-    vertical_space, Column, Space,
+    button, checkbox, column, container, image, image::Handle, opaque, pick_list, responsive, row,
+    rule, scrollable, space, stack, text, text_input, tooltip, Column, Space,
 };
 use iced::window::{self, request_user_attention};
 use iced::{keyboard, mouse, ContentFit, Task};
@@ -66,11 +65,11 @@ impl std::fmt::Display for config::ConfigUpdateBehavior {
 }
 
 // these should be const not just static
-pub(crate) static FILTER_INPUT_ID: Lazy<text_input::Id> = Lazy::new(text_input::Id::unique);
-static ARGUMENTS_INPUT_ID: Lazy<text_input::Id> = Lazy::new(text_input::Id::unique);
-static SCRIPTS_PANE_SCROLL_ID: Lazy<scrollable::Id> = Lazy::new(scrollable::Id::unique);
-static EXECUTIONS_PANE_SCROLL_ID: Lazy<scrollable::Id> = Lazy::new(scrollable::Id::unique);
-static LOGS_SCROLL_ID: Lazy<scrollable::Id> = Lazy::new(scrollable::Id::unique);
+pub(crate) static FILTER_INPUT_ID: Lazy<iced::widget::Id> = Lazy::new(iced::widget::Id::unique);
+static ARGUMENTS_INPUT_ID: Lazy<iced::widget::Id> = Lazy::new(iced::widget::Id::unique);
+static SCRIPTS_PANE_SCROLL_ID: Lazy<iced::widget::Id> = Lazy::new(iced::widget::Id::unique);
+static EXECUTIONS_PANE_SCROLL_ID: Lazy<iced::widget::Id> = Lazy::new(iced::widget::Id::unique);
+static LOGS_SCROLL_ID: Lazy<iced::widget::Id> = Lazy::new(iced::widget::Id::unique);
 
 // caches for visual elements content
 pub(crate) struct VisualCaches {
@@ -137,6 +136,7 @@ pub(crate) struct WindowEditData {
     theme_color_primary: String,
     theme_color_success: String,
     theme_color_danger: String,
+    theme_color_warning: String,
     theme_color_caption_text: String,
     theme_color_error_text: String,
 }
@@ -172,6 +172,7 @@ impl WindowEditData {
             theme_color_primary: color_utils::rgb_to_hex(&theme.primary),
             theme_color_success: color_utils::rgb_to_hex(&theme.success),
             theme_color_danger: color_utils::rgb_to_hex(&theme.danger),
+            theme_color_warning: color_utils::rgb_to_hex(&theme.warning),
             theme_color_caption_text: color_utils::rgb_to_hex(&theme.caption_text),
             theme_color_error_text: color_utils::rgb_to_hex(&theme.error_text),
         }
@@ -297,6 +298,7 @@ pub(crate) enum WindowMessage {
     SettingsEditThemePrimary(config::ConfigEditMode, String),
     SettingsEditThemeSuccess(config::ConfigEditMode, String),
     SettingsEditThemeDanger(config::ConfigEditMode, String),
+    SettingsEditThemeWarning(config::ConfigEditMode, String),
     SettingsEditThemeCaptionText(config::ConfigEditMode, String),
     SettingsEditThemeErrorText(config::ConfigEditMode, String),
     SettingsSharedEditLocalConfigPath(String),
@@ -651,7 +653,7 @@ impl MainWindow {
                 }
 
                 if added_new_edited_scripts {
-                    return scrollable::snap_to(
+                    return iced::widget::operation::snap_to(
                         EXECUTIONS_PANE_SCROLL_ID.clone(),
                         RelativeOffset::END,
                     );
@@ -752,7 +754,7 @@ impl MainWindow {
                 enter_window_edit_mode(self);
                 create_script_from_file(self, file_path);
 
-                return scrollable::snap_to(SCRIPTS_PANE_SCROLL_ID.clone(), RelativeOffset::END);
+                return iced::widget::operation::snap_to(SCRIPTS_PANE_SCROLL_ID.clone(), RelativeOffset::END);
             }
             WindowMessage::PaneHeaderClicked(pane) => {
                 self.window_state.pane_focus = Some(pane);
@@ -825,7 +827,7 @@ impl MainWindow {
                     }
                 } else {
                     add_script_to_edited_execution(self, script_uid, true);
-                    return scrollable::snap_to(
+                    return iced::widget::operation::snap_to(
                         EXECUTIONS_PANE_SCROLL_ID.clone(),
                         RelativeOffset::END,
                     );
@@ -935,7 +937,7 @@ impl MainWindow {
 
                     if config::get_main_rewritable_config(&self.app_config).window_status_reactions
                     {
-                        return window::get_oldest().and_then(|window_id| {
+                        return window::oldest().and_then(|window_id| {
                             request_user_attention(
                                 window_id,
                                 Some(window::UserAttention::Informational),
@@ -955,7 +957,7 @@ impl MainWindow {
                 }
 
                 if !self.window_state.has_maximized_pane {
-                    return scrollable::snap_to(LOGS_SCROLL_ID.clone(), RelativeOffset::END);
+                    return iced::widget::operation::snap_to(LOGS_SCROLL_ID.clone(), RelativeOffset::END);
                 }
             }
             WindowMessage::SelectExecutionScript(script_idx) => {
@@ -1068,7 +1070,7 @@ impl MainWindow {
                     config::ScriptDefinition::Original(script),
                 );
 
-                return scrollable::snap_to(SCRIPTS_PANE_SCROLL_ID.clone(), RelativeOffset::END);
+                return iced::widget::operation::snap_to(SCRIPTS_PANE_SCROLL_ID.clone(), RelativeOffset::END);
             }
             WindowMessage::EditScriptNameForConfig(config_script_id, new_name) => {
                 if let Some(preset) = get_editing_preset(&mut self.app_config, config_script_id) {
@@ -1480,6 +1482,10 @@ impl MainWindow {
                                         &window_edit_data.theme_color_danger,
                                     )
                                     .unwrap_or_default(),
+                                    warning: color_utils::hex_to_rgb(
+                                        &window_edit_data.theme_color_warning,
+                                    )
+                                    .unwrap_or_default(),
                                     caption_text: color_utils::hex_to_rgb(
                                         &window_edit_data.theme_color_caption_text,
                                     )
@@ -1556,6 +1562,19 @@ impl MainWindow {
                     |edit_data, value| {
                         edit_data.theme_color_danger = value;
                         edit_data.theme_color_danger.clone()
+                    },
+                );
+                self.edit_data.is_dirty = true;
+            }
+            WindowMessage::SettingsEditThemeWarning(edit_mode, new_value) => {
+                apply_theme_color_from_string(
+                    self,
+                    edit_mode,
+                    new_value,
+                    |theme, value| theme.warning = value,
+                    |edit_data, value| {
+                        edit_data.theme_color_warning = value;
+                        edit_data.theme_color_warning.clone()
                     },
                 );
                 self.edit_data.is_dirty = true;
@@ -1739,7 +1758,7 @@ impl MainWindow {
                     config::ScriptDefinition::Preset(preset),
                 );
 
-                return scrollable::snap_to(SCRIPTS_PANE_SCROLL_ID.clone(), RelativeOffset::END);
+                return iced::widget::operation::snap_to(SCRIPTS_PANE_SCROLL_ID.clone(), RelativeOffset::END);
             }
             WindowMessage::OverrideSelectedPreset => {
                 let new_preset = create_preset_with_scripts(
@@ -1850,7 +1869,7 @@ impl MainWindow {
                 }
 
                 if let Some(scroll_offset) = config_script_scroll_offset {
-                    return scrollable::scroll_to(
+                    return iced::widget::operation::scroll_to(
                         SCRIPTS_PANE_SCROLL_ID.clone(),
                         AbsoluteOffset {
                             x: 0.0,
@@ -1897,7 +1916,7 @@ impl MainWindow {
                 }
 
                 if let Some(scroll_offset) = config_script_scroll_offset {
-                    return scrollable::scroll_to(
+                    return iced::widget::operation::scroll_to(
                         SCRIPTS_PANE_SCROLL_ID.clone(),
                         AbsoluteOffset {
                             x: 0.0,
@@ -1992,9 +2011,9 @@ impl MainWindow {
                 self.window_state.pane_focus = Some(self.pane_by_pane_type[&new_selection]);
 
                 if should_select_arguments {
-                    return text_input::focus(ARGUMENTS_INPUT_ID.clone());
+                    return iced::widget::operation::focus(ARGUMENTS_INPUT_ID.clone());
                 } else if has_pane_changed {
-                    return text_input::focus(text_input::Id::new("dummy"));
+                    return iced::widget::operation::focus(iced::widget::Id::new("dummy"));
                 }
             }
             WindowMessage::SetExecutionListTitleEditing(is_editing) => {
@@ -2089,7 +2108,7 @@ impl MainWindow {
 
                 let command = self.update(message);
 
-                return Task::batch([text_input::focus(text_input::Id::new("dummy")), command]);
+                return Task::batch([iced::widget::operation::focus(iced::widget::Id::new("dummy")), command]);
             }
             WindowMessage::StartRecordingKeybind(data) => {
                 if let Some(window_edit_data) = &mut self.edit_data.window_edit_data {
@@ -2222,7 +2241,7 @@ impl MainWindow {
             if self.window_state.dragged_script.is_some() {
                 row![opaque(
                     iced::widget::mouse_area(
-                        vertical_space().width(Length::Fill).height(Length::Fill)
+                        space::vertical().width(Length::Fill).height(Length::Fill)
                     )
                     .interaction(mouse::Interaction::Grabbing)
                 )]
@@ -2274,39 +2293,42 @@ impl MainWindow {
                 },
                 _ => None,
             }),
-            keyboard::on_key_press(|key, modifiers| {
-                if is_command_key(&key) {
-                    return Some(WindowMessage::OnCommandKeyStateChanged(true));
-                }
-                if key == keyboard::Key::Named(keyboard::key::Named::Shift) {
-                    return Some(WindowMessage::OnShiftKeyStateChanged(true));
-                }
-                if key == keyboard::Key::Named(keyboard::key::Named::Alt) {
-                    return Some(WindowMessage::OnAltKeyStateChanged(true));
-                }
+            keyboard::listen().filter_map(|event| match event {
+                keyboard::Event::KeyPressed { key, modifiers, .. } => {
+                    if is_command_key(&key) {
+                        return Some(WindowMessage::OnCommandKeyStateChanged(true));
+                    }
+                    if key == keyboard::Key::Named(keyboard::key::Named::Shift) {
+                        return Some(WindowMessage::OnShiftKeyStateChanged(true));
+                    }
+                    if key == keyboard::Key::Named(keyboard::key::Named::Alt) {
+                        return Some(WindowMessage::OnAltKeyStateChanged(true));
+                    }
 
-                if key == keyboard::Key::Named(keyboard::key::Named::Control)
-                    || key == keyboard::Key::Named(keyboard::key::Named::Shift)
-                    || key == keyboard::Key::Named(keyboard::key::Named::Alt)
-                    || key == keyboard::Key::Named(keyboard::key::Named::Super)
-                    || key == keyboard::Key::Named(keyboard::key::Named::Fn)
-                    || key == keyboard::Key::Unidentified
-                {
-                    return None;
-                }
+                    if key == keyboard::Key::Named(keyboard::key::Named::Control)
+                        || key == keyboard::Key::Named(keyboard::key::Named::Shift)
+                        || key == keyboard::Key::Named(keyboard::key::Named::Alt)
+                        || key == keyboard::Key::Named(keyboard::key::Named::Super)
+                        || key == keyboard::Key::Named(keyboard::key::Named::Fn)
+                        || key == keyboard::Key::Unidentified
+                    {
+                        return None;
+                    }
 
-                Some(WindowMessage::ProcessKeyPress(key, modifiers))
-            }),
-            keyboard::on_key_release(|key, _modifiers| {
-                if is_command_key(&key) {
-                    Some(WindowMessage::OnCommandKeyStateChanged(false))
-                } else if key == keyboard::Key::Named(keyboard::key::Named::Shift) {
-                    Some(WindowMessage::OnShiftKeyStateChanged(false))
-                } else if key == keyboard::Key::Named(keyboard::key::Named::Alt) {
-                    Some(WindowMessage::OnAltKeyStateChanged(false))
-                } else {
-                    None
+                    Some(WindowMessage::ProcessKeyPress(key, modifiers))
                 }
+                keyboard::Event::KeyReleased { key, .. } => {
+                    if is_command_key(&key) {
+                        Some(WindowMessage::OnCommandKeyStateChanged(false))
+                    } else if key == keyboard::Key::Named(keyboard::key::Named::Shift) {
+                        Some(WindowMessage::OnShiftKeyStateChanged(false))
+                    } else if key == keyboard::Key::Named(keyboard::key::Named::Alt) {
+                        Some(WindowMessage::OnAltKeyStateChanged(false))
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
             }),
             time::every(Duration::from_millis(100)).map(WindowMessage::Tick),
         ])
@@ -2376,7 +2398,7 @@ fn produce_script_list_content<'a>(
 
                 let icon = if will_run_on_click {
                     row![
-                        Space::with_width(6),
+                        Space::new().width(6),
                         image(
                             visual_caches
                                 .icons
@@ -2388,7 +2410,7 @@ fn produce_script_list_content<'a>(
                         .height(22),
                     ]
                 } else if let Some(icon_path) = &script.full_icon_path {
-                    row![Space::with_width(6), image(icon_path).width(22).height(22),]
+                    row![Space::new().width(6), image(icon_path).width(22).height(22),]
                 } else {
                     row![]
                 };
@@ -2410,9 +2432,9 @@ fn produce_script_list_content<'a>(
                 let item_button = button(
                     row![
                         icon,
-                        Space::with_width(6),
+                        Space::new().width(6),
                         text(script.name.clone()).height(22),
-                        horizontal_space()
+                        space::horizontal()
                     ]
                     .height(22),
                 )
@@ -2443,37 +2465,37 @@ fn produce_script_list_content<'a>(
                 .align_x(alignment::Horizontal::Center)
                 .width(Length::Fill)
                 .size(16),
-            Space::with_height(4.0),
+            Space::new().height(4.0),
             if edit_data.is_dirty {
                 column![row![
                     button(text("Save").size(16))
                         .style(button::success)
                         .on_press(WindowMessage::SaveConfigAndExitEditing),
-                    Space::with_width(4.0),
+                    Space::new().width(4.0),
                     button(text("Revert").size(16))
                         .style(button::danger)
                         .on_press(WindowMessage::RevertConfigAndExitEditing),
-                    Space::with_width(4.0),
+                    Space::new().width(4.0),
                     button(text("Preview").size(16)).on_press(WindowMessage::ExitWindowEditMode),
                 ]]
             } else {
                 column![button(text("Back").size(16)).on_press(WindowMessage::ExitWindowEditMode)]
             },
-            Space::with_height(4.0),
+            Space::new().height(4.0),
             row![
                 main_icon_button(
                     visual_caches.icons.themed.plus.clone(),
                     "Add script",
                     Some(WindowMessage::AddScriptToConfig)
                 ),
-                Space::with_width(4.0),
+                Space::new().width(4.0),
                 main_icon_button(
                     visual_caches.icons.themed.settings.clone(),
                     "Settings",
                     Some(WindowMessage::ToggleConfigEditing)
                 ),
             ],
-            Space::with_height(4.0),
+            Space::new().height(4.0),
         ]
     } else if edit_data.is_dirty {
         column![
@@ -2482,13 +2504,13 @@ fn produce_script_list_content<'a>(
                     button(text("Save").size(16))
                         .style(button::success)
                         .on_press(WindowMessage::SaveConfigAndExitEditing),
-                    Space::with_width(4.0),
+                    Space::new().width(4.0),
                     button(text("Revert").size(16))
                         .style(button::danger)
                         .on_press(WindowMessage::RevertConfigAndExitEditing),
                 ];
                 if !execution_lists.has_any_execution_started() {
-                    buttons = buttons.push(Space::with_width(4.0));
+                    buttons = buttons.push(Space::new().width(4.0));
                     buttons = buttons.push(
                         button(text("Back to edit").size(16))
                             .on_press(WindowMessage::EnterWindowEditMode),
@@ -2496,7 +2518,7 @@ fn produce_script_list_content<'a>(
                 }
                 buttons
             },
-            Space::with_height(4.0),
+            Space::new().height(4.0),
         ]
     } else {
         column![]
@@ -2505,7 +2527,7 @@ fn produce_script_list_content<'a>(
     let filter_field =
         if visual_caches.enable_script_filtering && edit_data.window_edit_data.is_none() {
             row![
-                Space::with_width(5),
+                Space::new().width(5),
                 if window_state.is_command_key_down {
                     text_input(
                         &format_keybind_hint(
@@ -2521,10 +2543,10 @@ fn produce_script_list_content<'a>(
                 .id(FILTER_INPUT_ID.clone())
                 .on_input(WindowMessage::ScriptFilterChanged)
                 .width(Length::Fill),
-                Space::with_width(4),
+                Space::new().width(4),
                 if !edit_data.script_filter.is_empty() {
                     column![
-                        Space::with_height(4.0),
+                        Space::new().height(4.0),
                         button(image(
                             visual_caches
                                 .icons
@@ -2541,7 +2563,7 @@ fn produce_script_list_content<'a>(
                 } else {
                     column![]
                 },
-                Space::with_width(1),
+                Space::new().width(1),
             ]
         } else {
             row![]
@@ -2549,16 +2571,16 @@ fn produce_script_list_content<'a>(
 
     let quick_launch_buttons = if !visual_caches.quick_launch_buttons.is_empty() {
         column![
-            horizontal_rule(1),
+            rule::horizontal(1),
             scrollable(column![
-                Space::with_height(2.0),
+                Space::new().height(2.0),
                 row(visual_caches
                     .quick_launch_buttons
                     .iter()
                     .map(|button| { quick_launch_button(&button).into() })
                     .collect::<Vec<_>>())
                 .spacing(4),
-                Space::with_height(4.0),
+                Space::new().height(4.0),
             ])
             .direction(scrollable::Direction::Horizontal(Scrollbar::default()))
         ]
@@ -2646,7 +2668,7 @@ fn produce_execution_list_content<'a>(
             last_offset_y = bounds.y + original_bounds_height;
             Some(
                 column![
-                    vertical_space().height(spacing_y),
+                    space::vertical().height(spacing_y),
                     button(
                         text("Drop here to run after")
                             .color(theme.extended_palette().secondary.strong.text)
@@ -2682,7 +2704,7 @@ fn produce_execution_list_content<'a>(
                 spacing_y = 0.0;
             }
             column![
-                vertical_space().height(spacing_y),
+                space::vertical().height(spacing_y),
                 button(
                     text("Drop here to start new execution")
                         .color(theme.extended_palette().secondary.strong.text)
@@ -2711,7 +2733,7 @@ fn produce_execution_list_content<'a>(
         .width(Length::Fill),]
     } else if visual_caches.enable_title_editing && edit_data.window_edit_data.is_none() {
         row![
-            horizontal_space(),
+            space::horizontal(),
             text(
                 config
                     .custom_title
@@ -2738,7 +2760,7 @@ fn produce_execution_list_content<'a>(
                 "Edit title",
                 tooltip::Position::Right
             ),
-            horizontal_space(),
+            space::horizontal(),
         ]
         .align_y(Alignment::Center)
     } else if let Some(custom_title) = &config.custom_title {
@@ -2892,7 +2914,7 @@ fn produce_execution_list_content<'a>(
                 .style(container::bordered_box)
                 .into(),
             );
-            row_data.push(Space::with_width(4).into());
+            row_data.push(Space::new().width(4).into());
             if !record.script.original.icon.path.is_empty() {
                 row_data.push(
                     image(config::get_full_path(
@@ -2903,7 +2925,7 @@ fn produce_execution_list_content<'a>(
                     .height(22)
                     .into(),
                 );
-                row_data.push(Space::with_width(4).into());
+                row_data.push(Space::new().width(4).into());
             }
             row_data.push(
                 tooltip(
@@ -2918,7 +2940,7 @@ fn produce_execution_list_content<'a>(
             data_lines.push(row(row_data).height(30).into());
         }
 
-        data_lines.push(Space::with_height(8).into());
+        data_lines.push(Space::new().height(8).into());
 
         data_lines.push(
             column![if execution.has_finished_execution() {
@@ -3035,7 +3057,7 @@ fn produce_execution_list_content<'a>(
             .into(),
         );
 
-        data_lines.push(Space::with_height(8).into());
+        data_lines.push(Space::new().height(8).into());
     }
     let scheduled_block = column(data_lines)
         .width(Length::Fill)
@@ -3099,7 +3121,7 @@ fn produce_execution_list_content<'a>(
                 let mut row_data: Vec<Element<'_, WindowMessage, Theme, iced::Renderer>> =
                     Vec::new();
 
-                row_data.push(Space::with_width(4).into());
+                row_data.push(Space::new().width(4).into());
                 if !script.original.icon.path.is_empty() {
                     row_data.push(
                         image(config::get_full_path(path_caches, &script.original.icon))
@@ -3107,13 +3129,13 @@ fn produce_execution_list_content<'a>(
                             .height(22)
                             .into(),
                     );
-                    row_data.push(Space::with_width(4).into());
+                    row_data.push(Space::new().width(4).into());
                 }
                 row_data.push(text(script.original.name.clone()).color(color).into());
 
                 if is_focused {
-                    row_data.push(horizontal_space().into());
-                    row_data.push(Space::with_width(30).into());
+                    row_data.push(space::horizontal().into());
+                    row_data.push(Space::new().width(30).into());
                     row_data.push(
                         tooltip(
                             inline_icon_button(
@@ -3130,7 +3152,7 @@ fn produce_execution_list_content<'a>(
                         .style(container::bordered_box)
                         .into(),
                     );
-                    row_data.push(Space::with_width(10).into());
+                    row_data.push(Space::new().width(10).into());
                 }
 
                 let mut list_item = button(row(row_data)).width(Length::Fill).padding(4);
@@ -3291,7 +3313,7 @@ fn produce_execution_list_content<'a>(
 
         row![scrollable(column![
             row(execution_buttons).spacing(5),
-            Space::with_height(8),
+            Space::new().height(8),
         ])
         .direction(scrollable::Direction::Horizontal(Scrollbar::default()))]
     } else {
@@ -3306,9 +3328,9 @@ fn produce_execution_list_content<'a>(
     let edited_block = stack![
         column![
             edited_data,
-            Space::with_height(8),
+            Space::new().height(8),
             edit_controls,
-            Space::with_height(8),
+            Space::new().height(8),
         ],
         drop_marker
     ];
@@ -3370,7 +3392,7 @@ fn produce_log_output_content<'a>(
             .collect::<Vec<_>>())
         .spacing(5);
 
-        let tabs = row![scrollable(column![tabs, Space::with_height(12),])
+        let tabs = row![scrollable(column![tabs, Space::new().height(12),])
             .direction(scrollable::Direction::Horizontal(Scrollbar::default()))];
         tabs
     } else {
@@ -3544,7 +3566,7 @@ fn produce_script_config_edit_content<'a>(
                 theme,
             );
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             keybind_editing::populate_keybind_editing_content(
                 &mut parameters,
                 &window_edit_data,
@@ -3556,7 +3578,7 @@ fn produce_script_config_edit_content<'a>(
                 ),
             );
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             keybind_editing::populate_keybind_editing_content(
                 &mut parameters,
                 &window_edit_data,
@@ -3569,7 +3591,7 @@ fn produce_script_config_edit_content<'a>(
             );
             populate_quick_launch_edit_button(&mut parameters, &visual_caches, &script.uid);
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
                 edit_button(
                     "Duplicate script",
@@ -3590,7 +3612,7 @@ fn produce_script_config_edit_content<'a>(
                 );
             }
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
                 edit_button(
                     "Remove script",
@@ -3641,14 +3663,15 @@ fn produce_script_config_edit_content<'a>(
                 }
             }
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
-                checkbox("Is hidden locally", reference.is_hidden)
+                checkbox(reference.is_hidden)
+                    .label("Is hidden locally")
                     .on_toggle(move |val| WindowMessage::ToggleScriptHidden(val))
                     .into(),
             );
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             keybind_editing::populate_keybind_editing_content(
                 &mut parameters,
                 &window_edit,
@@ -3660,7 +3683,7 @@ fn produce_script_config_edit_content<'a>(
                 ),
             );
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             keybind_editing::populate_keybind_editing_content(
                 &mut parameters,
                 &window_edit,
@@ -3674,7 +3697,7 @@ fn produce_script_config_edit_content<'a>(
 
             populate_quick_launch_edit_button(&mut parameters, &visual_caches, &reference.uid);
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
                 edit_button(
                     "Make local copy",
@@ -3690,7 +3713,7 @@ fn produce_script_config_edit_content<'a>(
                 .into(),
             );
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
                 edit_button(
                     "Remove shared",
@@ -3704,7 +3727,7 @@ fn produce_script_config_edit_content<'a>(
             populate_original_preset_edit_content(&mut parameters, config_script_id, preset);
 
             if let Some(window_edit_data) = &edit_data.window_edit_data {
-                parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+                parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
                 keybind_editing::populate_keybind_editing_content(
                     &mut parameters,
                     &window_edit_data,
@@ -3716,7 +3739,7 @@ fn produce_script_config_edit_content<'a>(
                     ),
                 );
 
-                parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+                parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
                 keybind_editing::populate_keybind_editing_content(
                     &mut parameters,
                     &window_edit_data,
@@ -3731,7 +3754,7 @@ fn produce_script_config_edit_content<'a>(
                 populate_quick_launch_edit_button(&mut parameters, &visual_caches, &preset.uid);
             }
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
                 edit_button(
                     "Duplicate preset",
@@ -3752,7 +3775,7 @@ fn produce_script_config_edit_content<'a>(
                 );
             }
 
-            parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+            parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
             parameters.push(
                 edit_button(
                     "Remove preset",
@@ -3764,7 +3787,7 @@ fn produce_script_config_edit_content<'a>(
         }
     }
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
 
     let content = column(parameters).spacing(10);
 
@@ -3783,7 +3806,7 @@ fn produce_script_to_execute_edit_content<'a>(
     let mut parameters: Vec<Element<'_, WindowMessage, Theme, iced::Renderer>> =
         Vec::with_capacity(20);
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Name:").into());
     parameters.push(
         text_input("name", &script.name)
@@ -3793,7 +3816,7 @@ fn produce_script_to_execute_edit_content<'a>(
     );
 
     if script.arguments_requirement != config::ArgumentRequirement::Hidden {
-        parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+        parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
         parameters.push(text("Arguments line:").into());
         parameters.push(
             text_input(&script.arguments_hint, &script.arguments_line)
@@ -3817,7 +3840,7 @@ fn produce_script_to_execute_edit_content<'a>(
 
     populate_argument_placeholders_content(&mut parameters, &script.argument_placeholders);
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Retry count:").into());
     parameters.push(
         text_input("0", &visual_caches.autorerun_count)
@@ -3835,7 +3858,7 @@ fn produce_script_to_execute_edit_content<'a>(
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Reaction to previous failures:").into());
     parameters.push(
         pick_list(
@@ -3846,14 +3869,15 @@ fn produce_script_to_execute_edit_content<'a>(
         .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
-        checkbox("Autoclean on success", script.autoclean_on_success)
+        checkbox(script.autoclean_on_success)
+            .label("Autoclean on success")
             .on_toggle(move |val| WindowMessage::ToggleAutocleanOnSuccessForExecutionList(val))
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         edit_button(
             "Remove script",
@@ -3863,7 +3887,7 @@ fn produce_script_to_execute_edit_content<'a>(
         .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
 
     let content = column(parameters).spacing(10);
 
@@ -3881,7 +3905,7 @@ fn populate_original_script_config_edit_content<'a>(
     visual_caches: &VisualCaches,
     theme: &Theme,
 ) {
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Name:").into());
     parameters.push(
         text_input("name", &script.name)
@@ -3892,11 +3916,11 @@ fn populate_original_script_config_edit_content<'a>(
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         row![
             text("Command:"),
-            Space::with_width(4),
+            Space::new().width(4),
             help_icon(COMMAND_HELP_TEXT, visual_caches, theme),
         ]
         .into(),
@@ -3909,7 +3933,7 @@ fn populate_original_script_config_edit_content<'a>(
         move |val| WindowMessage::EditScriptCommandPathType(config_script_id, val),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Working directory override:").into());
     populate_path_editing_content(
         "path/to/directory",
@@ -3919,7 +3943,7 @@ fn populate_original_script_config_edit_content<'a>(
         move |val| WindowMessage::EditScriptWorkingDirectoryPathType(config_script_id, val),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Path to the icon:").into());
     populate_path_editing_content(
         "path/to/icon.png",
@@ -3929,7 +3953,7 @@ fn populate_original_script_config_edit_content<'a>(
         move |val| WindowMessage::EditScriptIconPathType(config_script_id, val),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Default arguments:").into());
     parameters.push(
         text_input(&script.arguments_hint, &script.arguments_line)
@@ -3942,7 +3966,7 @@ fn populate_original_script_config_edit_content<'a>(
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Arguments hint:").into());
     parameters.push(
         text_input("", &script.arguments_hint)
@@ -3953,7 +3977,7 @@ fn populate_original_script_config_edit_content<'a>(
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         row![
             text("Default args requirement:"),
@@ -3974,11 +3998,11 @@ fn populate_original_script_config_edit_content<'a>(
         .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         row![
             text("Argument placeholders:"),
-            Space::with_width(4),
+            Space::new().width(4),
             help_icon(ARGUMENT_PLACEHOLDERS_HELP_TEXT, visual_caches, theme),
         ]
         .into(),
@@ -3990,11 +4014,11 @@ fn populate_original_script_config_edit_content<'a>(
         config_script_id,
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         row![
             text("Retry count:"),
-            Space::with_width(4),
+            Space::new().width(4),
             help_icon(RETRY_COUNT_HELP_TEXT, visual_caches, theme),
         ]
         .into(),
@@ -4010,7 +4034,7 @@ fn populate_original_script_config_edit_content<'a>(
     parameters.push(
         row![
             text("Retry delay (seconds):"),
-            Space::with_width(4),
+            Space::new().width(4),
             help_icon(RETRY_DELAY_HELP_TEXT, visual_caches, theme),
         ]
         .into(),
@@ -4024,13 +4048,15 @@ fn populate_original_script_config_edit_content<'a>(
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         row![
-            checkbox("Set custom executor", script.custom_executor.is_some()).on_toggle(
-                move |val| WindowMessage::ToggleUseCustomExecutor(config_script_id, val)
-            ),
-            Space::with_width(4),
+            checkbox(script.custom_executor.is_some())
+                .label("Set custom executor")
+                .on_toggle(move |val| {
+                    WindowMessage::ToggleUseCustomExecutor(config_script_id, val)
+                }),
+            Space::new().width(4),
             help_icon(CUSTOM_EXECUTOR_HELP_TEXT, visual_caches, theme),
         ]
         .into(),
@@ -4045,11 +4071,11 @@ fn populate_original_script_config_edit_content<'a>(
             },
         );
 
-        parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+        parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
         parameters.push(
             row![
                 text("Executor arguments:"),
-                Space::with_width(4),
+                Space::new().width(4),
                 help_icon(EXECUTOR_ARGUMENTS_HELP_TEXT, visual_caches, theme),
             ]
             .into(),
@@ -4063,7 +4089,7 @@ fn populate_original_script_config_edit_content<'a>(
         );
     }
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Reaction to previous failures:").into());
     parameters.push(
         pick_list(
@@ -4076,29 +4102,32 @@ fn populate_original_script_config_edit_content<'a>(
         .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
-        checkbox("Autoclean on success", script.autoclean_on_success)
+        checkbox(script.autoclean_on_success)
+            .label("Autoclean on success")
             .on_toggle(move |val| {
                 WindowMessage::ToggleAutocleanOnSuccessForConfig(config_script_id, val)
             })
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
         row![
-            checkbox("Ignore output", script.ignore_output)
+            checkbox(script.ignore_output)
+                .label("Ignore output")
                 .on_toggle(move |val| WindowMessage::ToggleIgnoreOutput(config_script_id, val)),
-            Space::with_width(4),
+            Space::new().width(4),
             help_icon(IGNORE_OUTPUT_HELP_TEXT, visual_caches, theme),
         ]
         .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(
-        checkbox("Is script hidden", script.is_hidden)
+        checkbox(script.is_hidden)
+            .label("Is script hidden")
             .on_toggle(move |val| WindowMessage::ToggleIsHidden(config_script_id, val))
             .into(),
     );
@@ -4119,7 +4148,7 @@ fn populate_original_preset_edit_content<'a>(
             .into(),
     );
 
-    parameters.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    parameters.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     parameters.push(text("Path to the icon:").into());
     populate_path_editing_content(
         "path/to/icon.png",
@@ -4152,7 +4181,7 @@ fn produce_settings_edit_content<'a>(
                         .on_press(WindowMessage::SwitchToSharedSettingsConfig)
                         .into(),
                 );
-                header_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+                header_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
                 list_elements.push(text("Editing local settings").into());
             }
             config::ConfigEditMode::Shared => {
@@ -4161,66 +4190,59 @@ fn produce_settings_edit_content<'a>(
                         .on_press(WindowMessage::SwitchToLocalSettingsConfig)
                         .into(),
                 );
-                header_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+                header_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
                 list_elements.push(text("Editing shared settings").into());
             }
         }
     }
 
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
         row![
-            checkbox(
-                "Window status reactions",
-                rewritable_config.window_status_reactions,
-            )
-            .on_toggle(
+            checkbox(rewritable_config.window_status_reactions)
+                .label("Window status reactions")
+                .on_toggle(
                 move |val| WindowMessage::SettingsToggleWindowStatusReactions(edit_mode, val)
             ),
             help_icon(WINDOW_STATUS_REACTIONS_HELP_TEXT, visual_caches, theme)
         ]
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
         row![
-            checkbox("Keep window size", rewritable_config.keep_window_size)
+            checkbox(rewritable_config.keep_window_size)
+                .label("Keep window size")
                 .on_toggle(move |val| WindowMessage::SettingsToggleKeepWindowSize(edit_mode, val)),
             help_icon(KEEP_WINDOW_SIZE_HELP_TEXT, visual_caches, theme)
         ]
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
-        checkbox(
-            "Show script filter",
-            rewritable_config.enable_script_filtering,
-        )
-        .on_toggle(move |val| WindowMessage::SettingsToggleScriptFiltering(edit_mode, val))
+        checkbox(rewritable_config.enable_script_filtering)
+            .label("Show script filter")
+            .on_toggle(move |val| WindowMessage::SettingsToggleScriptFiltering(edit_mode, val))
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
-        checkbox(
-            "Show working directory",
-            rewritable_config.show_working_directory,
-        )
-        .on_toggle(move |val| WindowMessage::SettingsToggleShowWorkingDirectory(edit_mode, val))
+        checkbox(rewritable_config.show_working_directory)
+            .label("Show working directory")
+            .on_toggle(move |val| WindowMessage::SettingsToggleShowWorkingDirectory(edit_mode, val))
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
         row![
-            checkbox(
-                "Allow edit custom title",
-                rewritable_config.enable_title_editing,
-            )
-            .on_toggle(move |val| WindowMessage::SettingsToggleTitleEditing(edit_mode, val)),
+            checkbox(rewritable_config.enable_title_editing)
+                .label("Allow edit custom title")
+                .on_toggle(move |val| WindowMessage::SettingsToggleTitleEditing(edit_mode, val)),
             help_icon(ALLOW_EDIT_CUSTOM_TITLE_HELP_TEXT, visual_caches, theme)
         ]
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(text("Update config version:").into());
     list_elements.push(
         pick_list(
@@ -4230,29 +4252,28 @@ fn produce_settings_edit_content<'a>(
         )
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
         row![
-            checkbox(
-                "Show current git branch",
-                rewritable_config.show_current_git_branch,
-            )
-            .on_toggle(
+            checkbox(rewritable_config.show_current_git_branch)
+                .label("Show current git branch")
+                .on_toggle(
                 move |val| WindowMessage::SettingsToggleShowCurrentGitBranch(edit_mode, val)
             ),
             help_icon(SHOW_CURRENT_GIT_BRANCH_HELP_TEXT, visual_caches, theme)
         ]
         .into(),
     );
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(
-        checkbox("Use custom theme", rewritable_config.custom_theme.is_some())
+        checkbox(rewritable_config.custom_theme.is_some())
+            .label("Use custom theme")
             .on_toggle(move |val| WindowMessage::SettingsToggleUseCustomTheme(edit_mode, val))
             .into(),
     );
 
     if let Some(_theme) = &rewritable_config.custom_theme {
-        list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+        list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
         list_elements.push(text("Background:").into());
         list_elements.push(
             text_input("#000000", &window_edit.theme_color_background)
@@ -4298,6 +4319,15 @@ fn produce_settings_edit_content<'a>(
                 .padding(5)
                 .into(),
         );
+        list_elements.push(text("Warning:").into());
+        list_elements.push(
+            text_input("#000000", &window_edit.theme_color_warning)
+                .on_input(move |new_value| {
+                    WindowMessage::SettingsEditThemeWarning(edit_mode, new_value)
+                })
+                .padding(5)
+                .into(),
+        );
         list_elements.push(text("Caption text:").into());
         list_elements.push(
             text_input("#000000", &window_edit.theme_color_caption_text)
@@ -4317,7 +4347,7 @@ fn produce_settings_edit_content<'a>(
                 .into(),
         );
     }
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     list_elements.push(text("Keybinds").into());
 
     keybind_editing::populate_keybind_editing_content(
@@ -4423,7 +4453,7 @@ fn produce_settings_edit_content<'a>(
     );
 
     if edit_mode == config::ConfigEditMode::Shared {
-        list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+        list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
         list_elements.push(
             row![
                 text("Local config path:"),
@@ -4440,7 +4470,7 @@ fn produce_settings_edit_content<'a>(
         );
     }
 
-    list_elements.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    list_elements.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
 
     column![
         column(header_elements),
@@ -4679,7 +4709,7 @@ fn get_script_config_bring_into_view_scroll_offset(
         let regions = app
             .panes
             .layout()
-            .pane_regions(PANE_SPACING, app.window_state.full_window_size);
+            .pane_regions(PANE_SPACING, PANE_MIN_SIZE, app.window_state.full_window_size);
 
         let script_list_pane = app.pane_by_pane_type[&PaneVariant::ScriptList];
 
@@ -4713,7 +4743,7 @@ fn scroll_selected_script_into_view(app: &MainWindow) -> Task<WindowMessage> {
             let new_offset =
                 get_script_config_bring_into_view_scroll_offset(app, selected_script_idx, 10.0);
             if let Some(new_offset) = new_offset {
-                scrollable::scroll_to(
+                iced::widget::operation::scroll_to(
                     SCRIPTS_PANE_SCROLL_ID.clone(),
                     AbsoluteOffset {
                         x: 0.0,
@@ -4738,7 +4768,7 @@ fn adjust_script_list_scroll_for_drop_pos(
         ONE_SCRIPT_LIST_ELEMENT_HEIGHT + 10.0,
     );
     if let Some(new_offset) = new_offset {
-        scrollable::scroll_to(
+        iced::widget::operation::scroll_to(
             SCRIPTS_PANE_SCROLL_ID.clone(),
             AbsoluteOffset {
                 x: 0.0,
@@ -5008,7 +5038,9 @@ fn create_preset_with_scripts(
                 original_script
                     .argument_placeholders
                     .iter()
-                    .find(|placeholder| placeholder.placeholder == placeholder.placeholder)
+                    .find(|original_placeholder| {
+                        original_placeholder.placeholder == placeholder.placeholder
+                    })
                     .map(|placeholder| placeholder.value.clone())
             });
 

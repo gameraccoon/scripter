@@ -9,8 +9,8 @@ use crate::style;
 use iced::advanced::image::Handle;
 use iced::widget::text::LineHeight;
 use iced::widget::{
-    button, checkbox, container, horizontal_rule, image, pick_list, row, text, text_input, tooltip,
-    value, Button, Column, Space,
+    button, checkbox, container, image, pick_list, row, rule, text, text_input, tooltip, value,
+    Button, Column, Space,
 };
 use iced::{alignment, Alignment, Element, Length, Theme};
 
@@ -111,7 +111,7 @@ pub fn populate_quick_launch_edit_button<'a>(
     visual_caches: &VisualCaches,
     script_uid: &config::Guid,
 ) {
-    content.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+    content.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     if is_script_in_quick_launch_buttons(&visual_caches, &script_uid) {
         content.push(
             edit_button(
@@ -196,7 +196,7 @@ pub fn main_icon_button(
             image(icon_handle)
                 .width(Length::Fixed(16.0))
                 .height(Length::Fixed(16.0)),
-            Space::with_width(4),
+            Space::new().width(4),
             text(label).width(Length::Shrink).size(16),
         ]
         .align_y(Alignment::Center),
@@ -221,7 +221,7 @@ pub fn main_icon_button_string(
             image(icon_handle)
                 .width(Length::Fixed(16.0))
                 .height(Length::Fixed(16.0)),
-            Space::with_width(4),
+            Space::new().width(4),
             value(label).width(Length::Shrink).size(16),
         ]
         .align_y(Alignment::Center),
@@ -267,7 +267,7 @@ pub fn edit_mode_button<'a>(
             ))
             .size(12)
             .line_height(LineHeight::Absolute(iced::Pixels(12.0))),
-            Space::with_width(4),
+            Space::new().width(4),
             icon
         ]
         .align_y(Alignment::Center)
@@ -526,7 +526,8 @@ pub fn populate_argument_placeholders_config_content<'a>(
                 .into(),
         );
         content.push(
-            checkbox("Is required", argument_placeholder.is_required)
+            checkbox(argument_placeholder.is_required)
+                .label("Is required")
                 .on_toggle(move |val| {
                     WindowMessage::ToggleArgumentPlaceholderIsRequired(config_script_id, i, val)
                 })
@@ -541,7 +542,7 @@ pub fn populate_argument_placeholders_config_content<'a>(
                 .into(),
         );
         if i + 1 < argument_placeholders.len() {
-            content.push(horizontal_rule(1).into());
+            content.push(rule::horizontal(1).into());
         }
     }
 
@@ -557,7 +558,7 @@ pub fn populate_argument_placeholders_content<'a>(
     argument_placeholders: &Vec<config::ArgumentPlaceholder>,
 ) {
     if !argument_placeholders.is_empty() {
-        content.push(horizontal_rule(SEPARATOR_HEIGHT).into());
+        content.push(rule::horizontal(SEPARATOR_HEIGHT as f32).into());
     }
 
     for i in 0..argument_placeholders.len() {
@@ -596,19 +597,19 @@ pub(crate) fn drop_marker<'a>(
 
     if let Some(insert_position_index) = insert_position_index {
         iced::widget::column![
-            Space::with_height(element_height * insert_position_index as f32 + MARKER_OFFSET_Y),
+            Space::new().height(element_height * insert_position_index as f32 + MARKER_OFFSET_Y),
             row![
-                Space::with_width(MARKER_OFFSET_X),
-                horizontal_rule(SEPARATOR_HEIGHT).style(|theme: &Theme| {
+                Space::new().width(MARKER_OFFSET_X),
+                rule::horizontal(MARKER_WIDTH as f32).style(|theme: &Theme| {
                     let color = theme.extended_palette().secondary.strong.text;
                     iced::widget::rule::Style {
                         color,
-                        width: MARKER_WIDTH,
                         radius: Default::default(),
                         fill_mode: iced::widget::rule::FillMode::Full,
+                        snap: true,
                     }
                 }),
-                Space::with_width(Length::FillPortion(5)),
+                Space::new().width(Length::FillPortion(5)),
             ]
         ]
     } else {

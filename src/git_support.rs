@@ -203,7 +203,7 @@ fn run_command(command: &str, args: Vec<&str>) -> String {
     match result {
         Ok(output) => {
             let output = String::from_utf8_lossy(&output.stdout);
-            for line in output.lines() {
+            if let Some(line) = output.lines().next() {
                 return line.to_string();
             }
         }

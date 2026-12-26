@@ -47,12 +47,13 @@ pub fn main() -> iced::Result {
         ..Default::default()
     };
     iced::application(
-        main_window::MainWindow::title,
+        main_window::MainWindow::new,
         main_window::MainWindow::update,
         main_window::MainWindow::view,
     )
+    .title(main_window::MainWindow::title)
     .window(window_settings)
     .subscription(main_window::MainWindow::subscription)
     .theme(main_window::MainWindow::theme)
-    .run_with(main_window::MainWindow::new)
+    .run()
 }

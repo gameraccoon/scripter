@@ -6,8 +6,8 @@ use crate::json_file_updater::{JsonFileUpdater, UpdateResult};
 use serde_json::{json, Value as JsonValue};
 
 static FORMAT_VERSION_FIELD_NAME: &str = "version";
-pub static LATEST_CONFIG_FORMAT_VERSION: &str = "1.2.4";
-pub static LATEST_LOCAL_CONFIG_FORMAT_VERSION: &str = "1.2.4";
+pub static LATEST_CONFIG_FORMAT_VERSION: &str = "1.2.7";
+pub static LATEST_LOCAL_CONFIG_FORMAT_VERSION: &str = "1.2.7";
 
 pub fn update_config_to_the_latest_version(config_json: &mut JsonValue) -> UpdateResult {
     let version = config_json[FORMAT_VERSION_FIELD_NAME].as_str();
@@ -146,6 +146,7 @@ fn register_config_updaters() -> JsonFileUpdater {
         .add_update_function("1.1.0", v1_1_0_rename_cursor_script_to_selected_scripts);
     json_config_updater.add_update_function("1.1.3", v1_1_3_add_immediate_script_keybind);
     json_config_updater.add_update_function("1.2.4", v1_2_4_add_autorerun_delay_field);
+    json_config_updater.add_update_function("1.2.7", v1_2_7_add_warning_color);
     // add update functions above this line
     // don't forget to update LATEST_CONFIG_VERSION at the beginning of the file
 
@@ -236,6 +237,7 @@ fn register_local_config_updaters() -> JsonFileUpdater {
         .add_update_function("1.1.0", v1_1_0_rename_cursor_script_to_selected_scripts);
     json_config_updater.add_update_function("1.1.3", v1_1_3_add_immediate_script_keybind);
     json_config_updater.add_update_function("1.2.4", v1_2_4_add_autorerun_delay_field);
+    json_config_updater.add_update_function("1.2.7", v1_2_7_add_warning_color);
     // add update functions above this line
     // don't forget to update LATEST_LOCAL_CONFIG_VERSION at the beginning of the file
 
@@ -346,6 +348,14 @@ fn v0_10_4_add_caption_and_error_text_colors(config_json: &mut JsonValue) {
                 .clone();
             custom_theme.entry("caption_text").or_insert(primary);
             custom_theme.entry("error_text").or_insert(danger);
+        }
+    }
+}
+
+fn v1_2_7_add_warning_color(config_json: &mut JsonValue) {
+    if let Some(rewritable) = config_json["rewritable"].as_object_mut() {
+        if let Some(custom_theme) = rewritable["custom_theme"].as_object_mut() {
+            custom_theme.entry("warning").or_insert(json!([0.8, 0.6, 0.2]));
         }
     }
 }

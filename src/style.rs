@@ -104,6 +104,11 @@ pub fn get_custom_theme(custom_config: config::CustomTheme) -> Theme {
                 custom_config.danger[1],
                 custom_config.danger[2],
             ),
+            warning: iced::Color::from_rgb(
+                custom_config.warning[0],
+                custom_config.warning[1],
+                custom_config.warning[2],
+            ),
         },
     )
 }
@@ -123,7 +128,7 @@ pub(crate) fn invalid_text_input_style(
             ..default_theme
         },
         text_input::Status::Hovered => default_theme,
-        text_input::Status::Focused => text_input::Style {
+        text_input::Status::Focused { .. } => text_input::Style {
             border: Border {
                 color: theme.extended_palette().danger.strong.color,
                 ..default_theme.border
@@ -156,7 +161,7 @@ pub(crate) fn log_scrollable_style(theme: &Theme, status: scrollable::Status) ->
             background: None,
             border: Default::default(),
             scroller: Scroller {
-                color: Default::default(),
+                background: iced::Background::Color(iced::Color::TRANSPARENT),
                 border: Default::default(),
             },
         },
